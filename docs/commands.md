@@ -123,6 +123,9 @@ npx skills add vercel-labs/agent-skills --all
 npx skills add owner/repo --skill '*' --exclude 'legacy-*'
 npx skills add vercel-labs/agent-skills --agent '*' --skill frontend-design
 
+# One skill, from the page of its SKILL.md on GitHub or GitLab
+npx skills add https://github.com/vercel-labs/agent-skills/blob/main/skills/web-design-guidelines/SKILL.md
+
 # Direct SKILL.md or archive URL
 npx skills add https://example.com/download/my-skill
 ```

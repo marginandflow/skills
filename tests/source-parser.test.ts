@@ -6,9 +6,10 @@
  * correctly extracts type, url, ref (branch), and subpath.
  */
 
-import { platform } from 'os';
-import { resolve } from 'path';
-import { describe, expect, it, vi } from 'vitest';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs';
+import { platform, tmpdir } from 'os';
+import { join, resolve } from 'path';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import {
   hasGitHubRootFragmentRef,
   mayHaveUnencodedRefSlash,
@@ -65,7 +66,29 @@ describe('parseSource', () => {
       ],
       [
         'https://gitlab.com/group/sub/repo/-/blob/main/skills/foo/SKILL.md',
-        { type: 'gitlab', url: 'https://gitlab.com/group/sub/repo.git' },
+        {
+          type: 'gitlab',
+          url: 'https://gitlab.com/group/sub/repo.git',
+          ref: 'main',
+          subpath: 'skills/foo',
+        },
+      ],
+      [
+        'https://git.corp.com/group/repo/-/blob/main/SKILL.md',
+        { type: 'gitlab', url: 'https://git.corp.com/group/repo.git', ref: 'main' },
+      ],
+      [
+        'https://github.com/owner/repo/blob/feature%2Fx/skills/foo/SKILL.md?plain=1#L5',
+        {
+          type: 'github',
+          url: 'https://github.com/owner/repo.git',
+          ref: 'feature/x',
+          subpath: 'skills/foo',
+        },
+      ],
+      [
+        'https://github.com/owner/repo/blob/main/skills/README.md',
+        { type: 'github', url: 'https://github.com/owner/repo.git' },
       ],
       [
         'https://gitlab.com/group/repo/-/merge_requests?scope=all',
@@ -105,6 +128,24 @@ describe('parseSource', () => {
       ],
     ])('%s', (url, expected) => {
       expect(parseSource(url)).toEqual(expected);
+    });
+  });
+
+  it('resolves an existing local SKILL.md to its folder and keeps a missing one as typed', () => {
+    const cwd = mkdtempSync(join(tmpdir(), 'skills-parser-'));
+    onTestFinished(() => rmSync(cwd, { recursive: true, force: true }));
+    const folder = join(cwd, 'skills', 'foo');
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, 'SKILL.md'), '');
+
+    expect(parseSource('./skills/foo/SKILL.md', { cwd })).toEqual({
+      type: 'local',
+      url: folder,
+      localPath: folder,
+    });
+    // Falling back to `skills/` here would install every skill in it.
+    expect(parseSource('./skills/SKILL.md', { cwd })).toMatchObject({
+      localPath: join(cwd, 'skills', 'SKILL.md'),
     });
   });
 
@@ -332,6 +373,7 @@ describe('mayHaveUnencodedRefSlash', () => {
       'https://gitlab.com/group/subgroup/repo/-/tree/feature/foo/skills?ref_type=heads',
       'https://gitlab.example.com/group/repo/-/tree/feature/foo',
       'gitlab:group/repo/-/tree/feature/foo',
+      'https://github.com/owner/repo/blob/feature/foo/SKILL.md',
       'https://proxy.example.com/https://github.com/owner/repo/tree/feature/foo',
     ]) {
       expect(mayHaveUnencodedRefSlash(url), url).toBe(true);
