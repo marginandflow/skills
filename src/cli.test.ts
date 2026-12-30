@@ -47,6 +47,30 @@ describe('skills CLI', () => {
   });
 });
 
+describe('command names', () => {
+  it('accepts help, version, and uninstall as commands', () => {
+    expect(runCli(['help']).stdout).toBe(runCli(['--help']).stdout);
+    expect(runCli(['version']).stdout).toBe(runCli(['--version']).stdout);
+    expect(runCli(['uninstall', '--help']).stdout).toContain('Usage: skills remove');
+    expect(runCli(['uninstall', 'missing', '-y']).stdout).not.toContain('Unknown command');
+  });
+
+  it('suggests the closest command or option', () => {
+    const command = runCli(['updaet']);
+    expect(command.exitCode).toBe(1);
+    expect(command.stdout).toContain('Did you mean update?');
+    expect(command.stdout).toContain('Run skills --help for usage.');
+
+    const unrelated = runCli(['frobnicate']);
+    expect(unrelated.exitCode).toBe(1);
+    expect(unrelated.stdout).not.toContain('Did you mean');
+
+    const option = runCli(['add', 'owner/repo', '--skills', 'a']);
+    expect(option.exitCode).toBe(1);
+    expect(option.stderr).toContain('Did you mean --skill?');
+  });
+});
+
 describe('find logo', () => {
   it('shows the logo only above the interactive picker', () => {
     const preload = (source: string) => ({

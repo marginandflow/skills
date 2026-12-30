@@ -86,7 +86,11 @@ const baseDiagnostics = defineDiagnostics({
       why: (p: { option: string }) => `${p.option} does not take a value`,
     },
     SKILLS_UNKNOWN_OPTION: {
-      why: (p: { option: string }) => `Unknown option: ${p.option}`,
+      why: (p: { option: string; valid?: string[] }) => `Unknown option: ${p.option}`,
+      fix: (p: { option: string; valid?: string[] }) => {
+        const closest = closestAgents(p.option, p.valid ?? []);
+        return closest.length > 0 ? `Did you mean ${closest.join(', ')}?` : '';
+      },
     },
     SKILLS_INVALID_OPTION_VALUE: {
       why: (p: { option: string; expected: string }) => `${p.option} must be ${p.expected}`,
@@ -113,8 +117,12 @@ const baseDiagnostics = defineDiagnostics({
         `Expected one source, received ${p.received.length}: ${p.received.join(', ')}`,
     },
     SKILLS_UNKNOWN_COMMAND: {
-      why: (p: { command: string }) => `Unknown command: ${p.command}`,
-      fix: 'Run skills --help for usage.',
+      why: (p: { command: string; valid?: string[] }) => `Unknown command: ${p.command}`,
+      fix: (p: { command: string; valid?: string[] }) => {
+        const closest = closestAgents(p.command, p.valid ?? []);
+        const hint = closest.length > 0 ? `Did you mean ${closest.join(', ')}?\n` : '';
+        return `${hint}Run skills --help for usage.`;
+      },
     },
     SKILLS_REMOVE_GLOBALLY_TRACKED: {
       why: (p: { skills: string[] }) => `Tracked in the global lock: ${p.skills.join(', ')}`,

@@ -278,7 +278,7 @@ npx skills init my-skill  # Create my-skill/SKILL.md
 
 ## `skills remove`
 
-Alias: `skills rm`. Remove installed skills from agents:
+Aliases: `skills rm`, `skills uninstall`. Remove installed skills from agents:
 
 ```bash
 npx skills remove                             # Interactive selection

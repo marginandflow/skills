@@ -94,7 +94,8 @@ export function parseCliArgs<const S extends SpecMap>(
     if (!optionDef) {
       unknown.push(token.rawName);
       if (!parseOptions.allowUnknown) {
-        errors.push(diagnostics.SKILLS_UNKNOWN_OPTION({ option: token.rawName }));
+        const valid = Object.keys(spec).map((name) => `--${name}`);
+        errors.push(diagnostics.SKILLS_UNKNOWN_OPTION({ option: token.rawName, valid }));
       }
       continue;
     }

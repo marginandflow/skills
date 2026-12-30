@@ -444,6 +444,11 @@ export declare const diagnostics: Omit<import("nostics").Diagnostics<{
   readonly SKILLS_UNKNOWN_OPTION: {
     readonly why: (p: {
       option: string;
+      valid?: string[];
+    }) => string;
+    readonly fix: (p: {
+      option: string;
+      valid?: string[];
     }) => string;
   };
   readonly SKILLS_INVALID_OPTION_VALUE: {
@@ -479,8 +484,12 @@ export declare const diagnostics: Omit<import("nostics").Diagnostics<{
   readonly SKILLS_UNKNOWN_COMMAND: {
     readonly why: (p: {
       command: string;
+      valid?: string[];
     }) => string;
-    readonly fix: "Run skills --help for usage.";
+    readonly fix: (p: {
+      command: string;
+      valid?: string[];
+    }) => string;
   };
   readonly SKILLS_REMOVE_GLOBALLY_TRACKED: {
     readonly why: (p: {
