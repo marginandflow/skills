@@ -784,7 +784,7 @@ export async function runAdd(args: string[], inputOptions: AddOptions = {}): Pro
           'The URL fragment was treated as a Git ref. If you copied a README link, remove the #... part.';
       } else if (mayHaveUnencodedRefSlash(source)) {
         missingRefHint =
-          'Only the first path segment after /tree/ was treated as the Git ref. If the branch or tag name contains slashes, write each one as %2F, for example /tree/feature%2Flogin.';
+          'Only the first path segment after /tree/ or /blob/ was treated as the Git ref. If the branch or tag name contains slashes, write each one as %2F, for example /tree/feature%2Flogin.';
       }
     }
     if (isCloneError) {

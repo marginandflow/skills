@@ -140,7 +140,7 @@ ${BOLD}Manage Skills:${RESET}
                                https://notion.so/<skill-page>
                                https://github.com/vercel-labs/agent-skills
   use <package>@<skill>   Generate a prompt for using one skill without installing it
-  remove [skills]         Remove installed skills
+  remove [skills]         Remove installed skills (alias: uninstall)
   list, ls                List installed skills
   find [query]            Search for skills interactively
 
@@ -303,19 +303,19 @@ async function main(): Promise<void> {
   const command = args[0]!;
   const restArgs = args.slice(1);
 
-  if (command === '--version' || command === '-v') {
+  if (command === '--version' || command === '-v' || command === 'version') {
     console.log(getVersion());
     return;
   }
 
-  if (command === '--help' || command === '-h') {
+  if (command === '--help' || command === '-h' || command === 'help') {
     showHelp();
     return;
   }
 
   // Short-circuit --help/-h before dispatch so handlers never run side effects.
   if (restArgs.includes('--help') || restArgs.includes('-h')) {
-    if (command === 'remove' || command === 'rm' || command === 'r') {
+    if (['remove', 'rm', 'r', 'uninstall'].includes(command)) {
       showRemoveHelp();
     } else if (command === 'config') {
       const { runConfig } = await import('./commands/config.ts');
@@ -356,6 +356,22 @@ async function main(): Promise<void> {
 
   await withGitHubRepoInfoCache(() => runCommand(command, restArgs, inAgent));
 }
+
+/** Primary command names, suggested for a mistyped command. */
+const COMMANDS = [
+  'add',
+  'use',
+  'remove',
+  'list',
+  'find',
+  'check',
+  'update',
+  'migrate',
+  'install',
+  'init',
+  'sync',
+  'config',
+];
 
 async function runCommand(command: string, restArgs: string[], inAgent: boolean): Promise<void> {
   switch (command) {
@@ -457,7 +473,8 @@ async function runCommand(command: string, restArgs: string[], inAgent: boolean)
     }
     case 'remove':
     case 'rm':
-    case 'r': {
+    case 'r':
+    case 'uninstall': {
       const [{ removeCommand, parseRemoveOptions }, { loadCliConfig }] = await Promise.all([
         import('./commands/remove.ts'),
         import('./config/cli.ts'),
@@ -514,7 +531,7 @@ async function runCommand(command: string, restArgs: string[], inAgent: boolean)
 
     default: {
       const { diagnostics, formatError } = await import('./diagnostics.ts');
-      console.log(formatError(diagnostics.SKILLS_UNKNOWN_COMMAND({ command })));
+      console.log(formatError(diagnostics.SKILLS_UNKNOWN_COMMAND({ command, valid: COMMANDS })));
       process.exitCode = 1;
     }
   }

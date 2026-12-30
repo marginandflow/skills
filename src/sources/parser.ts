@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from 'async_hooks';
-import { lstatSync } from 'fs';
-import { isAbsolute, resolve, sep } from 'path';
+import { lstatSync, statSync } from 'fs';
+import { basename, dirname, isAbsolute, resolve, sep } from 'path';
 import type { ParsedSource } from '../types.ts';
 import { diagnostics } from '../diagnostics.ts';
 import type { GitHubRepoInfo } from './blob.ts';
@@ -177,17 +177,29 @@ function treeRefAndSubpath(segments: string[]): { ref: string; subpath?: string 
   };
 }
 
-/** Parse GitHub web URLs (`/owner/repo[/tree/ref[/subpath]]`); other repo pages resolve to the repo. */
+const SKILL_MD_FILE = /^skill\.md$/i;
+
+/** Ref and folder of a `tree/<ref>[/<path>]` or `blob/<ref>/[<path>/]SKILL.md` page; other pages have none. */
+function repoPageLocation([marker, ...rest]: string[]):
+  { ref: string; subpath?: string } | undefined {
+  if (marker === 'tree' && rest.length > 0) return treeRefAndSubpath(rest);
+  if (marker === 'blob' && rest.length > 1 && SKILL_MD_FILE.test(rest.at(-1)!)) {
+    return treeRefAndSubpath(rest.slice(0, -1));
+  }
+  return undefined;
+}
+
+/** Parse GitHub web URLs (`/owner/repo[/tree/ref[/subpath]]` or a `SKILL.md` file page); other repo pages resolve to the repo. */
 function parseGitHubWebUrl(
   url: WebUrl,
   type: 'github' | 'git',
   fragmentRef?: string,
   fragmentSkillFilter?: string
 ): ParsedSource | null {
-  const [owner, rawRepo, marker, ...rest] = url.segments;
+  const [owner, rawRepo, ...page] = url.segments;
   const repo = rawRepo?.replace(/\.git$/, '');
   if (!owner || !repo) return null;
-  const tree = marker === 'tree' && rest.length > 0 ? treeRefAndSubpath(rest) : undefined;
+  const tree = repoPageLocation(page);
   const origin = type === 'github' ? 'https://github.com' : url.origin;
   return buildParsedSource(
     type,
@@ -198,7 +210,7 @@ function parseGitHubWebUrl(
   );
 }
 
-/** Parse GitLab web URLs with nested subgroups ending at `-`; requires `/-/tree/{ref}` unless `anyPage` is set. */
+/** Parse GitLab web URLs with nested subgroups ending at `-`; requires `/-/tree/{ref}` or a `SKILL.md` file page unless `anyPage` is set. */
 function parseGitLabWebUrl(
   url: WebUrl,
   anyPage: boolean,
@@ -207,11 +219,9 @@ function parseGitLabWebUrl(
 ): ParsedSource | null {
   const dashIndex = url.segments.indexOf('-');
   const repoSegments = dashIndex < 0 ? url.segments : url.segments.slice(0, dashIndex);
-  const isTree =
-    dashIndex > 0 && url.segments[dashIndex + 1] === 'tree' && url.segments.length > dashIndex + 2;
-  if (!isTree && !(anyPage && repoSegments.length >= 2)) return null;
+  const tree = dashIndex > 0 ? repoPageLocation(url.segments.slice(dashIndex + 1)) : undefined;
+  if (!tree && !(anyPage && repoSegments.length >= 2)) return null;
 
-  const tree = isTree ? treeRefAndSubpath(url.segments.slice(dashIndex + 2)) : undefined;
   const repoPath = repoSegments.join('/').replace(/\.git$/, '');
   return buildParsedSource(
     'gitlab',
@@ -378,7 +388,8 @@ export function mayHaveUnencodedRefSlash(input: string): boolean {
   const segments = splitWebUrl(inputWithoutFragment, false)?.segments ?? [];
   return segments.some(
     (segment, index) =>
-      segment === 'tree' && decodePercentEncoded(segments[index + 1] ?? '') === ref
+      (segment === 'tree' || segment === 'blob') &&
+      decodePercentEncoded(segments[index + 1] ?? '') === ref
   );
 }
 
@@ -446,7 +457,12 @@ export function parseSource(
   options: { githubHost?: string; cwd?: string } = {}
 ): ParsedSource {
   if (isLocalPath(input)) {
-    const localPath = resolve(options.cwd ?? process.cwd(), input);
+    const path = resolve(options.cwd ?? process.cwd(), input);
+    // An existing SKILL.md file means its folder; a missing one must not select sibling skills.
+    const isSkillFile =
+      SKILL_MD_FILE.test(basename(path)) &&
+      statSync(path, { throwIfNoEntry: false })?.isFile() === true;
+    const localPath = isSkillFile ? dirname(path) : path;
     return { type: 'local', url: localPath, localPath };
   }
 
